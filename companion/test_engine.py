@@ -30,5 +30,31 @@ class EngineTests(unittest.TestCase):
         self.assertIn("glucose", result["answer"].lower())
 
 
+    def test_quadratic_equation(self):
+        result = analyse_question("maths", "Solve x^2 - 5*x + 6 = 0")
+        self.assertIn("x = 2", result["answer"])
+        self.assertIn("x = 3", result["answer"])
+
+    def test_hcf(self):
+        result = analyse_question("maths", "Find the HCF of 18 and 24")
+        self.assertEqual(result["answer"], "HCF = 6")
+
+    def test_fraction_simplification(self):
+        result = analyse_question("maths", "Simplify the fraction 12/18")
+        self.assertEqual(result["answer"], "2/3")
+
+    def test_unit_conversion(self):
+        result = analyse_question("maths", "Convert 250 cm to m")
+        self.assertIn("2.5 m", result["answer"])
+
+    def test_probability(self):
+        result = analyse_question("maths", "Probability is 3 out of 8")
+        self.assertIn("3/8", result["answer"])
+
+    def test_pythagoras(self):
+        result = analyse_question("maths", "Use Pythagoras with sides 3 and 4")
+        self.assertIn("5", result["answer"])
+
+
 if __name__ == "__main__":
     unittest.main()
