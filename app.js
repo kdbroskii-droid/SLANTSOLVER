@@ -29,7 +29,7 @@ const commandHelp=[
 async function runCommand(raw){const cmd=raw.trim();if(!cmd)return;terminalLine("root@slantsolver:~$ "+cmd);const c=cmd.toLowerCase();
 if(c==="/help"){commandHelp.forEach(x=>terminalLine(x));return}
 if(c==="/status"){terminalLine("Companion: "+(state.connected?"ONLINE":"OFFLINE"));terminalLine("Jobs: "+state.controllers.size+" active · Paused: "+state.paused+" · Locked: "+state.locked);terminalLine("Workspace: "+state.subject);return}
-if(c==="/version"){terminalLine("SlantSolver.Sparx v0.2 · console build");return}
+if(c==="/version"){terminalLine("SlantSolver.Sparx v0.3 · local engine");return}
 if(c==="/clear"){ $("terminalOutput").replaceChildren();return}
 if(c==="/logout"){state.adminToken=null;$("terminalConsole").hidden=true;$("terminalLogin").hidden=false;$("terminalDialog").close();terminalLine("Administrator session ended.");return}
 if(c==="/fst all"||c==="/fstall"){stopJobs(false);terminalLine("FSTall: all active SlantSolver tasks have been cancelled.","success");return}
