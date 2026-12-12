@@ -40,12 +40,12 @@ Replace the example with your own unique password. Do not put it in `app.js`, HT
 
 The engine runs locally and does not require an API key or internet connection after dependencies have installed.
 
-- **Maths:** arithmetic and order of operations, simple linear equations in `x`, percentages, ratio sharing, mean/median/range, rectangle area/perimeter and circle area/circumference.
+- **Maths:** arithmetic, fractions, linear and quadratic equations, simultaneous equations, percentages, ratio sharing, HCF/LCM, probability, mean/median/range, sequences, unit conversions, Pythagoras, triangle/rectangle/circle geometry and selected speed-distance-time questions.
 - **Reader:** searches the passage supplied for relevant sentences and returns possible evidence. It does not claim to replace full literary interpretation.
-- **Science:** provides concise explanations for selected core topics, including photosynthesis, respiration, osmosis, diffusion, natural selection, atomic structure, bonding, density, forces, electricity, energy and ecosystems.
+- **Science:** provides concise explanations across selected biology, chemistry and physics topics, including cells, enzymes, genetics, ecology, bonding, acids, electrolysis, energy changes, circuits, waves, magnetism, space and climate.
 - **OCR:** extracts text from an uploaded screenshot when Pillow, pytesseract and the Tesseract system package are installed.
 
-The engine deliberately reports when it cannot confidently solve a question. It is not a general-purpose AI tutor: advanced algebra, unfamiliar word problems, complex diagrams, broad literary analysis and Science topics outside its built-in reference may not be supported. Always check extracted text and working against your class materials.
+The engine is a growing offline schoolwork solver, not a guarantee that every possible question can be solved. It does not yet understand arbitrary diagrams, every word-problem format, all curriculum topics or full literary interpretation. Unsupported questions should be flagged rather than guessed. Always check OCR text and working against your class materials.
 
 ## Command console
 Open the **⌘** button in the top bar, authenticate, then enter commands.
