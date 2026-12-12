@@ -138,6 +138,155 @@ def _maths(question: str) -> dict[str, Any]:
     return result("I could not confidently identify the Maths method.", ["Try entering one clear question at a time.", "For an equation, include the equals sign and use x for the unknown.", "For a word problem, include all numbers and units."], "Low", "This local version supports arithmetic, linear equations, percentages, ratio sharing, basic statistics and selected geometry. It will say when it cannot solve a question.")
 
 
+# Expanded school-maths coverage. Kept separate from the first-pass handlers so
+# each feature can be tested and extended independently.
+def _expanded_maths(question: str) -> dict[str, Any] | None:
+    q=question.strip()
+    low=q.lower()
+    nums=[float(v) for v in re.findall(r"(?<![a-z])\d+(?:\.\d+)?",low)]
+
+    # HCF and LCM
+    m=re.search(r"\b(hcf|gcf|greatest common factor|highest common factor|lcm|lowest common multiple|least common multiple)\b.*?(\d+)\D+(\d+)",low)
+    if m:
+        kind=m.group(1); a=int(m.group(2)); b=int(m.group(3))
+        if "hcf" in kind or "factor" in kind:
+            value=math.gcd(a,b); label="HCF"
+            steps=[f"Find the greatest integer that divides both {a} and {b}.",f"{label} = {value}."]
+        else:
+            value=math.lcm(a,b); label="LCM"
+            steps=[f"List multiples of {a} and {b} until the first common one.",f"{label} = {value}."]
+        return result(f"{label} = {value}",steps,"High")
+
+    # Simplify a fraction
+    m=re.search(r"(?:simplif\w*|reduce)\s+(?:the\s+)?fraction\s+(\d+)\s*/\s*(\d+)",low)
+    if m:
+        a,b=map(int,m.groups())
+        if b==0: return result("A fraction cannot have a zero denominator.",["Check the denominator."],"High")
+        g=math.gcd(a,b); top=a//g; bottom=b//g
+        return result(f"{top}/{bottom}",[f"Find the HCF of {a} and {b}: {g}.",f"Divide the numerator and denominator by {g}.",f"{a} ÷ {g} = {top} and {b} ÷ {g} = {bottom}."],"High")
+
+    # Probability
+    m=re.search(r"probability.*?(\d+)\s*(?:out of|from)\s*(\d+)",low)
+    if m:
+        favourable,total=map(int,m.groups())
+        if total==0 or favourable>total: return result("Check the number of favourable outcomes and total outcomes.",["Favourable outcomes cannot exceed the total; total must be positive."],"Low")
+        f=sp.Rational(favourable,total) if SYMPY_AVAILABLE else favourable/total
+        return result(f"P(event) = {f}",[f"Use probability = favourable outcomes ÷ total outcomes.",f"Substitute: {favourable}/{total}.",f"Decimal probability = {favourable/total:g}."],"High")
+
+    # Pythagoras
+    m=re.search(r"pythagor\w*.*?(?:sides?|lengths?)?\s*(\d+(?:\.\d+)?)\s*(?:and|,)\s*(\d+(?:\.\d+)?)",low)
+    if m:
+        a,b=map(float,m.groups()); hyp=math.hypot(a,b)
+        return result(f"Hypotenuse = {hyp:.6g}",[f"Use a² + b² = c² for a right-angled triangle.",f"c² = {a:g}² + {b:g}² = {a*a+b*b:g}.",f"c = √{a*a+b*b:g} = {hyp:.6g}."],"High")
+
+    # Triangle area
+    m=re.search(r"(?:area|find).*?triangle.*?base\s*(\d+(?:\.\d+)?)\D+height\s*(\d+(?:\.\d+)?)",low)
+    if not m:
+        m=re.search(r"triangle.*?base\s*(\d+(?:\.\d+)?)\D+height\s*(\d+(?:\.\d+)?)",low)
+    if m:
+        b,h=map(float,m.groups()); area=b*h/2
+        return result(f"Area = {area:g} square units",[ "Use area of a triangle = ½ × base × perpendicular height.",f"½ × {b:g} × {h:g} = {area:g}."],"High")
+
+    # Direct unit conversions commonly used in school maths.
+    m=re.search(r"(?:convert\s+)?(\d+(?:\.\d+)?)\s*(mm|cm|m|km|mg|g|kg|ml|l)\s+(?:to|into)\s+(mm|cm|m|km|mg|g|kg|ml|l)\b",low)
+    if m:
+        value=float(m.group(1)); source=m.group(2); target=m.group(3)
+        groups={"length":{"mm":.001,"cm":.01,"m":1,"km":1000},"mass":{"mg":.001,"g":1,"kg":1000},"volume":{"ml":.001,"l":1}}
+        group=next((g for g in groups.values() if source in g and target in g),None)
+        if group:
+            converted=value*group[source]/group[target]
+            return result(f"{value:g} {source} = {converted:g} {target}",[f"Convert {source} to the base unit, then into {target}.",f"{value:g} × {group[source]:g} ÷ {group[target]:g} = {converted:g}."],"High")
+
+    # Speed / distance / time when the question clearly names the target.
+    m=re.search(r"(?:travels?|travelled|travels|drives?|driven|runs?|run)\s+(\d+(?:\.\d+)?)\s*(km|m|miles?)\s+in\s+(\d+(?:\.\d+)?)\s*(hours?|hrs?|minutes?|mins?|seconds?|secs?)",low)
+    if m and ("speed" in low or "average speed" in low):
+        distance=float(m.group(1)); unit=m.group(2); duration=float(m.group(3)); tu=m.group(4)
+        if tu.startswith("min"): duration/=60
+        elif tu.startswith("sec"): duration/=3600
+        speed=distance/duration
+        return result(f"Average speed = {speed:g} {unit} per hour",[ "Use speed = distance ÷ time.",f"Convert the time into hours: {duration:g} hours.",f"{distance:g} ÷ {duration:g} = {speed:g} {unit}/h."],"High")
+
+    # nth term of an arithmetic sequence
+    m=re.search(r"(?:nth\s+term|term\s+to\s+term).*?(-?\d+)\s*,\s*(-?\d+)\s*,\s*(-?\d+)",low)
+    if not m:
+        m=re.search(r"sequence\s+(-?\d+)\s*,\s*(-?\d+)\s*,\s*(-?\d+).*?(?:nth\s+term|rule)",low)
+    if m:
+        a,b,c=map(int,m.groups()); d=b-a
+        if c-b==d:
+            intercept=a-d
+            rule=f"{d}n" + (f" + {intercept}" if intercept>0 else f" - {abs(intercept)}" if intercept<0 else "")
+            return result(f"nth term = {rule}",[f"Find the common difference: {b} − {a} = {d}.",f"Start with {d}n.",f"Adjust the constant so the first term is {a}: {d} + ({intercept}) = {a}.",f"nth term = {rule}."],"High")
+
+    # Solve simultaneous linear equations in x and y.
+    if "x" in low and "y" in low and "=" in low:
+        equations=re.findall(r"([0-9xyXY+\-*/().\s^]+=[0-9xyXY+\-*/().\s^]+)",q)
+        if len(equations)>=2 and SYMPY_AVAILABLE:
+            x,y=sp.symbols("x y")
+            parsed=[]
+            try:
+                for eq in equations[:2]:
+                    lhs,rhs=eq.split("=",1)
+                    parsed.append(sp.Eq(_safe_xy_expression(lhs),_safe_xy_expression(rhs)))
+                solutions=sp.solve(parsed,(x,y),dict=True)
+                if solutions:
+                    sol=solutions[0]
+                    if x in sol and y in sol:
+                        return result(f"x = {sp.sstr(sol[x])}, y = {sp.sstr(sol[y])}",["Write the two equations together.", "Solve them simultaneously by elimination or substitution.",f"Solution: x = {sp.sstr(sol[x])} and y = {sp.sstr(sol[y])}.", "Substitute both values into the original equations to check."],"High")
+            except Exception:
+                pass
+
+    # General equation solver supports linear and quadratic equations.
+    eq=re.search(r"([0-9xX+*/().\s^%-]+)\s*=\s*([0-9xX+*/().\s^%-]+)",q)
+    if eq and "x" in low and SYMPY_AVAILABLE:
+        try:
+            lhs,rhs=eq.groups()
+            left=_safe_expression(lhs); right=_safe_expression(rhs)
+            x=sp.Symbol("x")
+            polynomial=sp.Poly(sp.expand(left-right),x)
+            if polynomial.degree()<=2:
+                roots=sp.solve(sp.Eq(left,right),x)
+                if roots:
+                    rendered=[sp.sstr(sp.simplify(v)) for v in roots]
+                    if len(roots)==1:
+                        answer=f"x = {rendered[0]}"
+                    else:
+                        answer=" or ".join(f"x = {v}" for v in rendered)
+                    return result(answer,["Rearrange the equation so one side is zero.",f"Form the equation: {sp.sstr(sp.expand(left-right))} = 0.", "Factorise or use the quadratic formula.", "Check each solution in the original equation."],"High")
+        except Exception:
+            pass
+
+    # Generic expression evaluation remains last among numeric handlers.
+    if SYMPY_AVAILABLE and not ("=" in q):
+        cleaned=re.sub(r"^(?:what is|calculate|work out|evaluate|simplify)\s+", "", q, flags=re.I).strip(" ?")
+        try:
+            parsed=_safe_expression(cleaned)
+            if not parsed.free_symbols:
+                value=sp.simplify(parsed)
+                return result(f"Answer = {sp.sstr(value)}",[f"Expression: {cleaned}.",f"Apply the order of operations: {sp.sstr(value)}.",f"Decimal form: {float(value):g}."],"High")
+        except Exception:
+            pass
+    return None
+
+
+def _safe_xy_expression(source: str):
+    source=source.replace("×","*").replace("÷","/").replace("−","-").replace("^","**")
+    if not re.fullmatch(r"[0-9xyXY+*/().,\s%\-]*",source):
+        raise ValueError("Unsupported symbol in equation.")
+    return parse_expr(source.replace("X","x").replace("Y","y").replace("%","/100"),
+        local_dict={"x":sp.Symbol("x"),"y":sp.Symbol("y")},
+        global_dict={"Integer":sp.Integer,"Float":sp.Float,"Rational":sp.Rational,
+        "Symbol":sp.Symbol,"Add":sp.Add,"Mul":sp.Mul,"Pow":sp.Pow},
+        transformations=TRANSFORMS,evaluate=True)
+
+
+_original_maths = _maths
+def _maths(question: str) -> dict[str, Any]:
+    expanded=_expanded_maths(question)
+    if expanded is not None:
+        return expanded
+    return _original_maths(question)
+
+
 def _sentences(text: str) -> list[str]:
     return [s.strip() for s in re.split(r"(?<=[.!?])\s+", text) if len(s.strip()) > 20]
 
